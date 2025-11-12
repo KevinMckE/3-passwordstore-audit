@@ -1,0 +1,41 @@
+### [S-#] `PasswordStore::setPassword` has no access controls, meaning a non-owner could checge the password (Root Cause + Impact)
+
+**Description:** The `PasswordStore::setPassword` function is set to be an `external` function, however the natspec of the function and overall purpose of the smart contract is that `This function allows only the owner to set a new password.`
+
+```javascript
+        function setPassword(string memory newPassword) external {
+            @> // @audit - There are no access controls
+                s_password = newPassword;
+                emit SetNetPassword();
+            }
+```
+
+**Impact:** Anyone can set/change the password of the contract, severely breaking the contract intended functinality.
+
+**Proof of Concept:** Add the follwowing to the `PasswordStore.t.sol` test file:
+
+<details>
+<summary> Code</summary>
+
+```javascript
+function test_anyone_can_set_password(address randomAddress) public {
+        vm.assume(randomAddress != owner);
+        vm.prank(randomAddress);
+        string memory expectedPassword = "myNewPassword";
+        passwordStore.setPassword(expectedPassword);
+
+        vm.prank(owner);
+        string memory actualPassword = passwordStore.getPassword();
+        assertEq(actualPassword, expectedPassword);
+    }
+```
+
+</details>
+
+**Recommended Mitigation:** Add an access control conditional to the `setPassword` function
+
+```javascript
+if(msg.sender != s_owner){
+    revert PasswordStore_NotOwner();
+}
+```
